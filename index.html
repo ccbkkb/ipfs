@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>IPFS 公共网关检查器 · Minimal</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f5f5;
+      --card-bg: #ffffff;
+      --border: #e5e7eb;
+      --text-main: #111827;
+      --text-muted: #6b7280;
+      --accent: #2563eb;
+      --ok: #16a34a;
+      --error: #ef4444;
+      --pending: #9ca3af;
+      --radius: 12px;
+      --radius-pill: 999px;
+      --shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
+      --font-sans: system-ui,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text-main);
+    }
+
+    body {
+      padding: 24px 12px 32px;
+    }
+
+    .shell {
+      max-width: 960px;
+      margin: 0 auto;
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px 18px 26px;
+    }
+
+    @media (min-width: 768px) {
+      .shell {
+        padding: 28px 32px 32px;
+      }
+    }
+
+    .header {
+      margin-bottom: 18px;
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .badge {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .cid-section {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(37, 99, 235, 0.04);
+      border: 1px solid rgba(37, 99, 235, 0.15);
+    }
+
+    .cid-label-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 10px;
+      margin-bottom: 6px;
+    }
+
+    .cid-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .cid-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 12px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.04);
+      word-break: break-all;
+    }
+
+    .cid-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .countdown {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .ghost-btn {
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(148, 163, 184, 0.9);
+      background: transparent;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
+    }
+
+    .ghost-btn:hover:not(:disabled) {
+      background: rgba(148, 163, 184, 0.14);
+      border-color: rgba(148, 163, 184, 1);
+      color: #374151;
+      transform: translateY(-0.5px);
+    }
+
+    .ghost-btn:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+
+    .hint {
+      margin: 6px 0 0;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .table-section {
+      margin-top: 16px;
+    }
+
+    .table-wrapper {
+      overflow-x: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(249, 250, 251, 0.95);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 520px;
+      font-size: 13px;
+    }
+
+    thead {
+      background: rgba(249, 250, 251, 0.96);
+    }
+
+    th, td {
+      padding: 9px 12px;
+      text-align: left;
+      border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+    }
+
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #9ca3af;
+      font-weight: 600;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:nth-child(2n) {
+      background: rgba(255, 255, 255, 0.7);
+    }
+
+    tbody tr.row-best {
+      background: rgba(37, 99, 235, 0.06);
+    }
+
+    .col-name {
+      width: 50%;
+    }
+
+    .gw-name {
+      font-weight: 500;
+      margin-bottom: 2px;
+    }
+
+    .gw-url {
+      font-size: 11px;
+      color: var(--text-muted);
+      word-break: break-all;
+    }
+
+    .col-status {
+      width: 110px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 58px;
+      padding: 2px 10px;
+      font-size: 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid transparent;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-ok {
+      color: var(--ok);
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(22, 163, 74, 0.06);
+    }
+
+    .status-error {
+      color: var(--error);
+      border-color: rgba(248, 113, 113, 0.55);
+      background: rgba(248, 113, 113, 0.06);
+    }
+
+    .status-pending {
+      color: var(--pending);
+      border-color: rgba(156, 163, 175, 0.5);
+      background: rgba(156, 163, 175, 0.06);
+    }
+
+    .col-latency {
+      width: 90px;
+      font-variant-numeric: tabular-nums;
+      color: #4b5563;
+      white-space: nowrap;
+    }
+
+    .col-link {
+      width: 80px;
+    }
+
+    .col-link a {
+      font-size: 12px;
+      color: var(--accent);
+      text-decoration: none;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      border: 1px solid transparent;
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+    }
+
+    .col-link a::after {
+      content: "↗";
+      font-size: 11px;
+    }
+
+    .col-link a:hover {
+      background: rgba(37, 99, 235, 0.05);
+      border-color: rgba(37, 99, 235, 0.28);
+      transform: translateY(-0.5px);
+    }
+
+    .table-caption {
+      margin: 8px 2px 0;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .footer-section {
+      margin-top: 18px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.6);
+      padding-top: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .footer-section code {
+      font-size: 11px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.04);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="header">
+      <div class="title-row">
+        <h1 class="title">IPFS Gateway Helper</h1>
+        <span class="badge">minimal</span>
+      </div>
+      <p id="subtitle" class="subtitle"></p>
+
+      <section id="cid-section" class="cid-section" hidden>
+        <div class="cid-label-row">
+          <span class="cid-label">目标 CID</span>
+          <code id="cid-text" class="cid-text"></code>
+        </div>
+        <div class="cid-meta">
+          <span>
+            已找到可用网关后，将在
+            <span id="countdown" class="countdown">3</span>
+            秒后自动跳转。
+          </span>
+          <button id="cancel-btn" type="button" class="ghost-btn">
+            取消自动跳转
+          </button>
+        </div>
+        <p id="redirect-hint" class="hint"></p>
+      </section>
+    </header>
+
+    <section class="table-section">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>网关</th>
+              <th>状态</th>
+              <th>延迟</th>
+              <th>打开</th>
+            </tr>
+          </thead>
+          <tbody id="gateway-tbody"></tbody>
+        </table>
+      </div>
+      <p id="table-hint" class="table-caption"></p>
+    </section>
+
+    <section class="footer-section">
+      <p>
+        用法：直接打开 <code>ipfs-gateway.html</code> 只做检测；<br>
+        打开 <code>ipfs-gateway.html#&lt;CID&gt;</code> 或
+        <code>ipfs-gateway.html#&lt;CID&gt;?filename=foo.html</code> 时，先检测当前可用网关，
+        然后在 3 秒后跳转到最快可用网关的 <code>/ipfs/&lt;CID&gt;</code> 页面。
+      </p>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // 从 jsDelivr 加载官方 public-gateway-checker 仓库中的 gateways.json
+      const GATEWAYS_JSON_URL =
+        "https://cdn.jsdelivr.net/gh/ipfs/public-gateway-checker@main/gateways.json";
+
+      // 示例 CID，用于健康检查（小文本内容，响应快）
+      const TEST_CID = "Qmaisz6NMhDB51cCvNWa1GMS7LU1pAxdF4Ld6Ft9kZEP2a";
+
+      const REQUEST_TIMEOUT_MS = 8000;
+
+      // 本地兜底列表（jsDelivr 挂掉或被墙时使用）
+      const FALLBACK_GATEWAYS = [
+        "https://ipfs.io",
+        "https://dweb.link",
+        "https://trustless-gateway.link",
+        "https://nftstorage.link",
+        "https://w3s.link"
+      ].map(function (url) {
+        let hostname;
+        try {
+          hostname = new URL(url).hostname;
+        } catch (e) {
+          hostname = url.replace(/^https?:\/\//, "");
+        }
+        return { name: hostname, url: url };
+      });
+
+      function parseHash(hash) {
+        if (!hash) return { cid: "", extraQuery: "" };
+        const raw = hash.charAt(0) === "#" ? hash.slice(1) : hash;
+        if (!raw) return { cid: "", extraQuery: "" };
+
+        const qIndex = raw.indexOf("?");
+        let cidPart = qIndex === -1 ? raw : raw.slice(0, qIndex);
+        const queryPart = qIndex === -1 ? "" : raw.slice(qIndex);
+
+        if (cidPart.startsWith("/ipfs/")) cidPart = cidPart.slice("/ipfs/".length);
+        if (cidPart.startsWith("ipfs/")) cidPart = cidPart.slice("ipfs/".length);
+
+        try {
+          cidPart = decodeURIComponent(cidPart);
+        } catch (e) {
+          // ignore decode error
+        }
+        cidPart = cidPart.trim();
+        if (!cidPart) return { cid: "", extraQuery: "" };
+
+        return { cid: cidPart, extraQuery: queryPart || "" };
+      }
+
+      function setupHeader(hashInfo, redirectMode) {
+        var subtitleEl = document.getElementById("subtitle");
+        var cidSection = document.getElementById("cid-section");
+        var cidTextEl = document.getElementById("cid-text");
+        var redirectHintEl = document.getElementById("redirect-hint");
+
+        if (redirectMode && hashInfo.cid) {
+          document.title = "IPFS 网关自动跳转 · " + hashInfo.cid.slice(0, 8) + "…";
+          subtitleEl.textContent =
+            "正在测试当前环境中可用的 IPFS 公共网关，并为下方 CID 选择一个最快的网关。";
+          cidSection.hidden = false;
+          cidTextEl.textContent = hashInfo.cid + (hashInfo.extraQuery || "");
+          redirectHintEl.textContent =
+            "尚未找到可用网关时不会跳转，一旦找到第一个在线网关，才会开始 3 秒倒计时。";
+        } else {
+          document.title = "IPFS 公共网关检查器 · Minimal";
+          subtitleEl.textContent =
+            "一个极简的 IPFS 公共网关检测页面，使用官方 public-gateway-checker 仓库中的网关列表。";
+          cidSection.hidden = true;
+        }
+      }
+
+      function buildGatewayTable(gateways, hashInfo) {
+        var tbody = document.getElementById("gateway-tbody");
+        var tableHint = document.getElementById("table-hint");
+        tbody.innerHTML = "";
+
+        var targetCid = hashInfo.cid || TEST_CID;
+        var extraQuery = hashInfo.extraQuery || "";
+        var rowRefs = [];
+
+        gateways.forEach(function (gw) {
+          var baseUrl = gw.url.replace(/\/$/, "");
+          var fullUrl = baseUrl + "/ipfs/" + targetCid + extraQuery;
+
+          var tr = document.createElement("tr");
+
+          var nameTd = document.createElement("td");
+          nameTd.className = "col-name";
+          var nameDiv = document.createElement("div");
+          nameDiv.className = "gw-name";
+          nameDiv.textContent = gw.name;
+          var urlDiv = document.createElement("div");
+          urlDiv.className = "gw-url";
+          urlDiv.textContent = baseUrl.replace(/^https?:\/\//, "");
+          nameTd.appendChild(nameDiv);
+          nameTd.appendChild(urlDiv);
+
+          var statusTd = document.createElement("td");
+          statusTd.className = "col-status";
+          var statusSpan = document.createElement("span");
+          statusSpan.className = "status-pill status-pending";
+          statusSpan.textContent = "等待测试…";
+          statusTd.appendChild(statusSpan);
+
+          var latencyTd = document.createElement("td");
+          latencyTd.className = "col-latency";
+          latencyTd.textContent = "--";
+
+          var linkTd = document.createElement("td");
+          linkTd.className = "col-link";
+          var linkA = document.createElement("a");
+          linkA.href = fullUrl;
+          linkA.target = "_blank";
+          linkA.rel = "noopener noreferrer";
+          linkA.textContent = "打开";
+          linkTd.appendChild(linkA);
+
+          tr.appendChild(nameTd);
+          tr.appendChild(statusTd);
+          tr.appendChild(latencyTd);
+          tr.appendChild(linkTd);
+          tbody.appendChild(tr);
+
+          rowRefs.push({
+            rowEl: tr,
+            statusEl: statusSpan,
+            latencyEl: latencyTd,
+            linkEl: linkA,
+            gateway: gw
+          });
+        });
+
+        if (hashInfo.cid) {
+          tableHint.textContent =
+            "当前 CID = " +
+            hashInfo.cid +
+            "，右侧「打开」将通过对应网关访问 /ipfs/" +
+            hashInfo.cid +
+            "。";
+        } else {
+          tableHint.textContent =
+            "当前未指定 CID，使用示例 CID 进行检测。右侧「打开」将加载示例内容。";
+        }
+
+        return rowRefs;
+      }
+
+      function testGateway(gateway, cid) {
+        var baseUrl = gateway.url.replace(/\/$/, "");
+        var url = baseUrl + "/ipfs/" + cid;
+
+        var start = performance.now();
+        var hasAbort = typeof AbortController !== "undefined";
+        var controller = hasAbort ? new AbortController() : null;
+
+        var timerId = window.setTimeout(function () {
+          if (controller) {
+            controller.abort();
+          }
+        }, REQUEST_TIMEOUT_MS);
+
+        return fetch(url, {
+          method: "GET",
+          redirect: "follow",
+          cache: "no-store",
+          signal: controller ? controller.signal : undefined
+        })
+          .then(function (response) {
+            var elapsed = Math.round(performance.now() - start);
+            window.clearTimeout(timerId);
+            if (!response.ok) {
+              return {
+                online: false,
+                latency: elapsed,
+                status: response.status
+              };
+            }
+            return {
+              online: true,
+              latency: elapsed,
+              status: response.status
+            };
+          })
+          .catch(function (err) {
+            var elapsed = Math.round(performance.now() - start);
+            window.clearTimeout(timerId);
+            var isTimeout = err && err.name === "AbortError";
+            return {
+              online: false,
+              latency: elapsed,
+              error: isTimeout ? "timeout" : (err && err.message) || "error"
+            };
+          });
+      }
+
+      function updateBestGateway(state, gateway, index, latency, rowRefs) {
+        if (!state.enabled || state.cancel) return;
+
+        var previous = state.bestGateway;
+        if (!previous || latency < previous.latency) {
+          state.bestGateway = { gateway: gateway, latency: latency };
+          state.bestIndex = index;
+
+          rowRefs.forEach(function (ref, i) {
+            if (!ref.rowEl) return;
+            if (i === index) {
+              ref.rowEl.classList.add("row-best");
+            } else {
+              ref.rowEl.classList.remove("row-best");
+            }
+          });
+        }
+
+        if (!state.redirectStarted) {
+          state.redirectStarted = true;
+          startRedirectCountdown(state);
+        }
+      }
+
+      function startRedirectCountdown(state) {
+        var countdownEl = document.getElementById("countdown");
+        var redirectHintEl = document.getElementById("redirect-hint");
+        var cancelBtn = document.getElementById("cancel-btn");
+
+        if (!countdownEl || !state.cid) return;
+
+        var remaining = 3;
+        countdownEl.textContent = String(remaining);
+
+        if (redirectHintEl) {
+          redirectHintEl.textContent =
+            "已找到至少一个在线网关，将在 3 秒后自动跳转（你也可以选择取消）。";
+        }
+
+        state.countdownTimerId = window.setInterval(function () {
+          remaining -= 1;
+          if (remaining <= 0) {
+            window.clearInterval(state.countdownTimerId);
+          }
+          if (remaining >= 0) {
+            countdownEl.textContent = String(remaining);
+          }
+        }, 1000);
+
+        state.redirectTimerId = window.setTimeout(function () {
+          if (state.cancel || !state.enabled) return;
+
+          if (!state.bestGateway || !state.cid) {
+            if (redirectHintEl) {
+              redirectHintEl.textContent =
+                "倒计时结束，但未能确认可用网关，不进行跳转。";
+            }
+            return;
+          }
+
+          var baseUrl = state.bestGateway.gateway.url.replace(/\/$/, "");
+          var targetUrl =
+            baseUrl + "/ipfs/" + state.cid + (state.extraQuery || "");
+
+          if (redirectHintEl) {
+            redirectHintEl.textContent = "正在跳转到 " + targetUrl;
+          }
+          window.location.href = targetUrl;
+        }, 3000);
+
+        if (cancelBtn) {
+          cancelBtn.disabled = false;
+          cancelBtn.addEventListener(
+            "click",
+            function () {
+              state.cancel = true;
+              if (state.countdownTimerId) {
+                window.clearInterval(state.countdownTimerId);
+              }
+              if (state.redirectTimerId) {
+                window.clearTimeout(state.redirectTimerId);
+              }
+              countdownEl.textContent = "—";
+              cancelBtn.disabled = true;
+              if (redirectHintEl) {
+                redirectHintEl.textContent =
+                  "已取消自动跳转，你可以直接点击下方任一网关右侧的「打开」按钮。";
+              }
+            },
+            { once: true }
+          );
+        }
+      }
+
+      function launchTests(gateways, cidForTest, rowRefs, redirectState) {
+        var tableHint = document.getElementById("table-hint");
+
+        if (typeof window.fetch !== "function") {
+          if (tableHint) {
+            tableHint.textContent =
+              "当前浏览器不支持 fetch API，无法自动检测网关在线状态。你仍然可以点击右侧链接手动访问。";
+          }
+          rowRefs.forEach(function (ref) {
+            ref.statusEl.textContent = "不支持";
+            ref.statusEl.classList.remove(
+              "status-ok",
+              "status-error",
+              "status-pending"
+            );
+            ref.statusEl.classList.add("status-error");
+          });
+          return;
+        }
+
+        gateways.forEach(function (gw, index) {
+          var ref = rowRefs[index];
+          ref.statusEl.textContent = "测试中…";
+          ref.statusEl.classList.remove("status-ok", "status-error");
+          ref.statusEl.classList.add("status-pending");
+          ref.latencyEl.textContent = "…";
+
+          testGateway(gw, cidForTest).then(function (result) {
+            ref.statusEl.classList.remove("status-pending");
+
+            if (result.online) {
+              ref.statusEl.textContent = "在线";
+              ref.statusEl.classList.add("status-ok");
+              ref.latencyEl.textContent = result.latency + " ms";
+              ref.rowEl.dataset.online = "1";
+
+              if (redirectState && redirectState.enabled && !redirectState.cancel) {
+                updateBestGateway(
+                  redirectState,
+                  gw,
+                  index,
+                  result.latency,
+                  rowRefs
+                );
+              }
+            } else {
+              ref.statusEl.textContent =
+                result.error === "timeout" ? "超时" : "不可用";
+              ref.statusEl.classList.add("status-error");
+              ref.latencyEl.textContent = "--";
+              ref.rowEl.dataset.online = "0";
+            }
+          });
+        });
+      }
+
+      async function loadGatewaysFromCDN() {
+        const res = await fetch(GATEWAYS_JSON_URL, { cache: "no-store" });
+        if (!res.ok) {
+          throw new Error("failed to load gateways.json: " + res.status);
+        }
+        const list = await res.json(); // list: string[]
+        return list.map(function (url) {
+          let hostname;
+          try {
+            hostname = new URL(url).hostname;
+          } catch (e) {
+            hostname = url.replace(/^https?:\/\//, "");
+          }
+          return { name: hostname, url: url };
+        });
+      }
+
+      async function init() {
+        const hashInfo = parseHash(window.location.hash);
+        const redirectMode = !!hashInfo.cid;
+
+        setupHeader(hashInfo, redirectMode);
+
+        let gateways;
+        try {
+          gateways = await loadGatewaysFromCDN();
+          console.log("Loaded gateways from jsDelivr:", gateways.length);
+        } catch (err) {
+          console.warn("Failed to load gateways.json from jsDelivr, fallback:", err);
+          gateways = FALLBACK_GATEWAYS;
+        }
+
+        const rowRefs = buildGatewayTable(gateways, hashInfo);
+
+        const redirectState = {
+          enabled: redirectMode,
+          cid: hashInfo.cid,
+          extraQuery: hashInfo.extraQuery || "",
+          bestGateway: null,
+          bestIndex: null,
+          redirectStarted: false,
+          countdownTimerId: null,
+          redirectTimerId: null,
+          cancel: false
+        };
+
+        launchTests(gateways, TEST_CID, rowRefs, redirectState);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
